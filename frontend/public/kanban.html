@@ -1,0 +1,136 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kanban Board</title>
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial; padding: 16px; }
+      .board { display: flex; gap: 12px; align-items: flex-start; }
+      .column { background: #f3f4f6; padding: 8px; border-radius: 6px; width: 220px; min-height: 300px; }
+      .column h3 { margin: 4px 0 8px; font-size: 14px; }
+      .task { background: white; padding: 8px; margin-bottom: 8px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); cursor: grab; }
+      .task.dragging { opacity: 0.5; }
+      .add-form { margin-top: 12px; }
+      .controls { margin-bottom: 12px; }
+      button { padding: 6px 10px; border-radius: 4px; border: 1px solid #ddd; background: white; }
+      input, textarea { width: 100%; box-sizing: border-box; padding: 6px; border-radius: 4px; border: 1px solid #ccc; }
+    </style>
+  </head>
+  <body>
+    <h1>Kanban Board</h1>
+    <div class="controls">
+      <button id="refresh">Refresh</button>
+    </div>
+    <div class="board" id="board"></div>
+
+    <template id="column-template">
+      <div class="column">
+        <h3></h3>
+        <div class="tasks"></div>
+        <form class="add-form">
+          <input name="title" placeholder="New task title" required />
+          <textarea name="description" placeholder="Description"></textarea>
+          <button type="submit">Add</button>
+        </form>
+      </div>
+    </template>
+
+    <template id="task-template">
+      <div class="task" draggable="true">
+        <strong class="title"></strong>
+        <div class="desc"></div>
+      </div>
+    </template>
+
+    <script>
+      const COLUMNS = ["Todo","Blocked","Ready","In Progress","Done"];
+      const apiBase = '/api/v1';
+
+      async function fetchTasks(){
+        const r = await fetch(`${apiBase}/tasks/`);
+        if(!r.ok) throw new Error('Failed to fetch tasks');
+        const json = await r.json();
+        return json.data || [];
+      }
+
+      function renderBoard(tasks){
+        const board = document.getElementById('board');
+        board.innerHTML = '';
+        const colT = document.getElementById('column-template');
+        const taskT = document.getElementById('task-template');
+
+        COLUMNS.forEach(colName => {
+          const node = colT.content.cloneNode(true);
+          const col = node.querySelector('.column');
+          col.querySelector('h3').textContent = colName;
+          const tasksDiv = col.querySelector('.tasks');
+          col.dataset.status = colName;
+
+          const form = col.querySelector('form');
+          form.addEventListener('submit', async (e)=>{
+            e.preventDefault();
+            const fd = new FormData(form);
+            const title = fd.get('title');
+            const description = fd.get('description');
+            await createTask({title, description, status: colName});
+            load();
+            form.reset();
+          });
+
+          col.addEventListener('dragover', (e)=>{ e.preventDefault(); });
+          col.addEventListener('drop', async (e)=>{
+            e.preventDefault();
+            const id = e.dataTransfer.getData('text/plain');
+            await moveTask(id, colName);
+            load();
+          });
+
+          const colTasks = tasks.filter(t => t.status === colName);
+          colTasks.sort((a,b)=> (a.order||0)-(b.order||0));
+          colTasks.forEach(t => {
+            const tn = taskT.content.cloneNode(true);
+            const el = tn.querySelector('.task');
+            el.dataset.id = t.id;
+            el.querySelector('.title').textContent = t.title;
+            el.querySelector('.desc').textContent = t.description || '';
+            el.addEventListener('dragstart', (ev)=>{ ev.dataTransfer.setData('text/plain', t.id); el.classList.add('dragging'); });
+            el.addEventListener('dragend', (ev)=>{ el.classList.remove('dragging'); });
+            tasksDiv.appendChild(el);
+          });
+
+          board.appendChild(node);
+        });
+      }
+
+      async function createTask(payload){
+        await fetch(`${apiBase}/tasks/`,{
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify(payload)
+        });
+      }
+
+      async function moveTask(id, status){
+        await fetch(`${apiBase}/tasks/${id}`,{
+          method: 'PUT',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({status})
+        });
+      }
+
+      async function load(){
+        try{
+          const tasks = await fetchTasks();
+          renderBoard(tasks);
+        }catch(err){
+          console.error(err);
+          document.getElementById('board').textContent = 'Failed to load tasks. Is the backend running?';
+        }
+      }
+
+      document.getElementById('refresh').addEventListener('click', load);
+      load();
+    </script>
+  </body>
+</html>
