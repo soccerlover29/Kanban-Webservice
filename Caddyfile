@@ -1,0 +1,24 @@
+{
+	# No domain yet — issue a locally-trusted (self-signed) certificate for
+	# SITE_ADDRESS instead of trying to get one from Let's Encrypt. Browsers
+	# will show a security warning until this is pointed at a real domain
+	# (at which point SITE_ADDRESS just becomes that domain, no other changes
+	# needed); that warning is expected here, not a bug.
+	local_certs
+}
+
+{$SITE_ADDRESS}:443 {
+	tls internal
+
+	handle_path /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
+
+{$SITE_ADDRESS}:80 {
+	redir https://{host}{uri} permanent
+}
