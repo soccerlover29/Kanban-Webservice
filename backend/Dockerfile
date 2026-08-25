@@ -60,6 +60,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --frozen --package app
 
+RUN chmod +x /app/backend/scripts/prestart.sh
+
 WORKDIR /app/backend/
 
-CMD ["fastapi", "run", "--workers", "4"]
+CMD ["/bin/sh", "-c", "/app/backend/scripts/prestart.sh && fastapi run --workers 4"]

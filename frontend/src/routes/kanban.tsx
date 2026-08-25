@@ -30,7 +30,7 @@ const COLUMN_STYLES: Record<TaskStatus, string> = {
     "bg-[#f0ecef] border-[#ddd2da] text-[#5e4f58]",
 }
 
-function KanbanPage() {
+export function KanbanPage() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [title, setTitle] = useState("")
   const [status, setStatus] = useState<TaskStatus>("Todo")
@@ -261,35 +261,47 @@ function KanbanPage() {
                         draggingId === task.id ? "opacity-60" : ""
                       }`}
                     >
-                      {editingId === task.id ? (
-                        <input
-                          value={editingTitle}
-                          onChange={(e) => setEditingTitle(e.target.value)}
-                          onBlur={() => updateTitle(task, editingTitle).catch(console.error)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              ;(e.target as HTMLInputElement).blur()
-                            }
-                            if (e.key === "Escape") {
-                              setEditingId(null)
-                              setEditingTitle("")
-                            }
-                          }}
-                          autoFocus
-                          className="w-full rounded-md border border-[#e6d7c7] px-2 py-1 text-sm outline-none"
-                        />
-                      ) : (
-                        <p
-                          className="font-medium text-[#4a4038] cursor-text"
-                          onClick={() => {
-                            setEditingId(task.id)
-                            setEditingTitle(task.title)
-                          }}
-                          title="Click to edit title"
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          {editingId === task.id ? (
+                            <input
+                              value={editingTitle}
+                              onChange={(e) => setEditingTitle(e.target.value)}
+                              onBlur={() => updateTitle(task, editingTitle).catch(console.error)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  ;(e.target as HTMLInputElement).blur()
+                                }
+                                if (e.key === "Escape") {
+                                  setEditingId(null)
+                                  setEditingTitle("")
+                                }
+                              }}
+                              autoFocus
+                              className="w-full rounded-md border border-[#e6d7c7] px-2 py-1 text-sm outline-none"
+                            />
+                          ) : (
+                            <p
+                              className="cursor-text font-medium text-[#4a4038]"
+                              onClick={() => {
+                                setEditingId(task.id)
+                                setEditingTitle(task.title)
+                              }}
+                              title="Click to edit title"
+                            >
+                              {task.title}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeTask(task.id).catch(console.error)}
+                          className="inline-flex items-center rounded-lg border border-[#e6d7c7] bg-white px-2 py-1.5 text-xs text-[#7f5a4b] transition hover:bg-[#f8f1eb]"
+                          aria-label={`Delete task ${task.title}`}
                         >
-                          {task.title}
-                        </p>
-                      )}
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
 
                       {task.status === "Blocked" && (
                         <div className="mt-2 space-y-1">
@@ -313,29 +325,6 @@ function KanbanPage() {
                         </div>
                       )}
 
-                      <div className="mt-3 flex items-center gap-2">
-                        <select
-                          value={task.status}
-                          onChange={(e) =>
-                            moveTask(task, e.target.value as TaskStatus).catch(console.error)
-                          }
-                          className="min-w-0 flex-1 rounded-lg border border-[#e6d7c7] bg-white px-2 py-1.5 text-xs outline-none transition focus:border-[#c7a98a]"
-                        >
-                          {STATUSES.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          onClick={() => removeTask(task.id).catch(console.error)}
-                          className="inline-flex items-center rounded-lg border border-[#e6d7c7] bg-white px-2 py-1.5 text-xs text-[#7f5a4b] transition hover:bg-[#f8f1eb]"
-                          aria-label={`Delete task ${task.title}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
                     </article>
                   ))
                 )}
@@ -346,7 +335,7 @@ function KanbanPage() {
 
         <div className="flex items-center gap-2 text-xs text-[#8a7765]">
           <MoveRight className="h-3.5 w-3.5" />
-          Move tasks between columns using the status dropdown on each card.
+          Drag cards between columns to update task status.
         </div>
       </div>
     </div>

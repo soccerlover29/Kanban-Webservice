@@ -33,4 +33,8 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
-app.frontend("/", directory=FRONTEND_DIR)
+
+# In local Docker development we run the frontend on port 3000.
+# Only serve the built frontend from the backend outside development.
+if settings.FASTAPI_ENV != "development":
+    app.frontend("/", directory=FRONTEND_DIR)

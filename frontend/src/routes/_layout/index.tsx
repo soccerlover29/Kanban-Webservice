@@ -1,10 +1,8 @@
-import { createFileRoute, redirect } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
+import { KanbanPage } from "../kanban"
 
 export const Route = createFileRoute("/_layout/")({
-  beforeLoad: () => {
-    throw redirect({ to: "/kanban" })
-  },
-  component: () => null,
+  component: KanbanPage,
   head: () => ({
     meta: [
       {
