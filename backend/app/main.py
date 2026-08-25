@@ -1,40 +1,27 @@
-from pathlib import Path
+from contextlib import asynccontextmanager
 
-import sentry_sdk
 from fastapi import FastAPI
-from fastapi.routing import APIRoute
-from starlette.middleware.cors import CORSMiddleware
+from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.main import api_router
-from app.core.config import settings
-
-FRONTEND_DIR = Path(__file__).parent / "frontend"
+from app.db import Base, engine
+from app.routers import health, tasks
 
 
-def custom_generate_unique_id(route: APIRoute) -> str:
-    return f"{route.tags[0]}-{route.name}"
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    yield
 
 
-if settings.SENTRY_DSN and settings.FASTAPI_ENV != "development":
-    sentry_sdk.init(dsn=str(settings.SENTRY_DSN), enable_tracing=True)
-
-app = FastAPI(
-    title=settings.PROJECT_NAME,
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
-    generate_unique_id_function=custom_generate_unique_id,
-)
+app = FastAPI(title="Backend", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.FRONTEND_HOST],
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-app.include_router(api_router, prefix=settings.API_V1_STR)
-
-# In local Docker development we run the frontend on port 3000.
-# Only serve the built frontend from the backend outside development.
-if settings.FASTAPI_ENV != "development":
-    app.frontend("/", directory=FRONTEND_DIR)
+app.include_router(health.router)
+app.include_router(tasks.router)

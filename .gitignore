@@ -1,8 +1,17 @@
-.vscode/*
-!.vscode/extensions.json
+# env
+.env
+.start.sh.chosen-ports
+
+# backend
+__pycache__/
+*.pyc
+.venv/
+
+# frontend
 node_modules/
-backend/app/frontend/
-/test-results/
-/playwright-report/
-/blob-report/
-/playwright/.cache/
+frontend/.svelte-kit/
+frontend/build/
+frontend/dist/
+
+# OS
+.DS_Store
