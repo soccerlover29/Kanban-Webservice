@@ -8,12 +8,22 @@ production. (If you're deploying on a memory-constrained box — e.g. Oracle's 1
 `VM.Standard.E2.1.Micro` shape — also add a couple GB of swap first; MySQL plus a Node/Python
 build can spike well past 1GB during startup even though steady-state usage is much lower.)
 
-**Current setup: no login, no domain.** This deploys the app exactly as it is today — no
-authentication, reachable by anyone who has the URL — with a self-signed HTTPS certificate
-since there's no domain name yet. Browsers will show a "not secure" / certificate warning
-the first time you visit; that's expected, not a bug. If you get a domain later, point it at
-the server and swap `tls internal` for the domain name in the `Caddyfile` to get a real,
-browser-trusted certificate automatically from Let's Encrypt — no other changes needed.
+**Current setup: no login.** This deploys the app exactly as it is today — no authentication,
+reachable by anyone who has the URL. That's a deliberate choice, not an oversight — revisit it
+if the URL might ever become guessable/discoverable and that matters to you.
+
+**On HTTPS and getting a real, trusted certificate for free — even with no domain you own:**
+Caddy's automatic HTTPS gets you a real Let's Encrypt certificate (no browser warnings) for
+whatever hostname you give it in `SITE_ADDRESS` — but it has to be a real hostname, not a bare
+IP address. This isn't a Caddy limitation to work around; it's fundamental to how HTTPS works:
+most browsers don't send the hostname (SNI) at all when connecting to a bare IP, so there's
+nothing for any TLS server to match a certificate against, trusted or not.
+
+If you don't own a domain, use **[sslip.io](https://sslip.io)** — a free public DNS service,
+no signup — which turns your server's IP into a real hostname that resolves straight back to
+it: `1.2.3.4` becomes `1-2-3-4.sslip.io`. `generate-prod-env.sh` detects a bare IP and offers
+to do this conversion for you automatically. Once you have any real hostname — sslip.io or a
+domain you bought — everything just works with zero warnings, and it's the same either way.
 
 ## Why Oracle Cloud's Always Free tier works well here
 
@@ -56,8 +66,8 @@ cd Kanban-Webservice
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Visit `https://<your-server's-public-IP>/` — accept the browser's self-signed-certificate
-warning, and you're looking at the board.
+Visit `https://<the hostname you gave generate-prod-env.sh>/` — a real, trusted certificate,
+no warnings.
 
 ## Redeploying after a code change
 
@@ -80,6 +90,43 @@ at risk of being overwritten by a redeploy.
   the frontend, so the browser only ever talks to one origin — no CORS needed in production.
 - Secrets come from `generate-prod-env.sh`, not the `changeme` placeholders in
   `.env.example` (those are fine for local dev, not for a public server).
+
+## If the server genuinely has no internet-reachable hostname (private/internal network only)
+
+sslip.io only works if the server can actually be reached over the internet — for a private
+network where that's not true, there's no way around a self-signed certificate, since no
+public CA can verify a name that doesn't resolve publicly. In that case, generate one manually
+with the IP baked in as a Subject Alternative Name, and give it to Caddy as a static file
+instead of relying on automatic HTTPS:
+
+```bash
+mkdir -p certs
+openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
+  -keyout certs/key.pem -out certs/cert.pem \
+  -subj "/CN=<your-ip>" -addext "subjectAltName=IP:<your-ip>"
+```
+
+Then replace the Caddyfile's `{$SITE_ADDRESS} { ... }` block with:
+
+```
+:443 {
+	tls /certs/cert.pem /certs/key.pem
+	handle_path /api/* {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
+:80 {
+	redir https://{host}{uri} permanent
+}
+```
+
+and add `- ./certs:/certs:ro` to the `caddy` service's volumes in `docker-compose.prod.yml`.
+This still gets you HTTPS (encrypted), just not a *trusted* certificate — every visitor's
+browser will show a warning, and there's no way to remove that without a publicly-verifiable
+hostname.
 
 ## What this does *not* fix — decide these before you rely on it
 

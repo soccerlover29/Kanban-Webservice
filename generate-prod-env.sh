@@ -15,10 +15,22 @@ random_secret() {
   openssl rand -hex 24
 }
 
-read -rp "This server's public IP address or domain name (for the HTTPS certificate): " SITE_ADDRESS
+read -rp "This server's domain name (for the HTTPS certificate): " SITE_ADDRESS
 if [ -z "$SITE_ADDRESS" ]; then
-  echo "A site address is required — Caddy needs it to know what to issue a certificate for." >&2
+  echo "A domain name is required — Caddy needs a real hostname to get a trusted certificate for." >&2
   exit 1
+fi
+
+# Caddy's automatic HTTPS can't get a trusted certificate for a bare IP (and
+# most browsers don't even send SNI for one, so the handshake would just
+# fail). If that's what was entered, offer the free sslip.io service instead:
+# it's a real DNS hostname that resolves straight to that IP, so it works.
+if [[ "$SITE_ADDRESS" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  SUGGESTED="${SITE_ADDRESS//./-}.sslip.io"
+  read -rp "That's a bare IP, which won't get a trusted certificate. Use ${SUGGESTED} instead (free, no signup)? [Y/n] " USE_SSLIP
+  if [[ ! "$USE_SSLIP" =~ ^[Nn] ]]; then
+    SITE_ADDRESS="$SUGGESTED"
+  fi
 fi
 
 cat >.env <<EOF
@@ -30,20 +42,4 @@ MYSQL_USER=appuser
 MYSQL_PASSWORD=$(random_secret)
 EOF
 
-echo "Wrote .env with freshly generated secrets."
-
-# Self-signed cert with SITE_ADDRESS baked in as a Subject Alternative Name.
-# Given directly to Caddy as a static file (see Caddyfile) rather than relying
-# on Caddy's SNI-based automatic HTTPS, which doesn't work for a bare IP —
-# most TLS clients don't send SNI when connecting to an IP literal.
-mkdir -p certs
-if [[ "$SITE_ADDRESS" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  SAN="IP:${SITE_ADDRESS}"
-else
-  SAN="DNS:${SITE_ADDRESS}"
-fi
-openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
-  -keyout certs/key.pem -out certs/cert.pem \
-  -subj "/CN=${SITE_ADDRESS}" -addext "subjectAltName=${SAN}"
-
-echo "Wrote a self-signed certificate for ${SITE_ADDRESS} to certs/."
+echo "Wrote .env — this will be served at https://${SITE_ADDRESS}/"
