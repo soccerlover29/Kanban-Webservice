@@ -28,10 +28,6 @@ MYSQL_ROOT_PASSWORD=$(random_secret)
 MYSQL_DATABASE=appdb
 MYSQL_USER=appuser
 MYSQL_PASSWORD=$(random_secret)
-
-MINIO_ROOT_USER=minioadmin
-MINIO_ROOT_PASSWORD=$(random_secret)
-MINIO_BUCKET=app-bucket
 EOF
 
 echo "Wrote .env with freshly generated secrets."

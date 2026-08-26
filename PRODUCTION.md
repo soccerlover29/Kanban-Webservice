@@ -1,8 +1,12 @@
 # Deploying to production
 
 This branch (`production`) is a hardened version of the app meant to run on a real server:
-no dev servers, no live-reload bind mounts, no exposed database/object-storage ports, and
-HTTPS via [Caddy](https://caddyserver.com/) in front of everything.
+no dev servers, no live-reload bind mounts, no exposed database ports, and HTTPS via
+[Caddy](https://caddyserver.com/) in front of everything. MinIO is dropped from
+`docker-compose.prod.yml` entirely — the app doesn't use it, so it's pure wasted memory in
+production. (If you're deploying on a memory-constrained box — e.g. Oracle's 1GB Always Free
+`VM.Standard.E2.1.Micro` shape — also add a couple GB of swap first; MySQL plus a Node/Python
+build can spike well past 1GB during startup even though steady-state usage is much lower.)
 
 **Current setup: no login, no domain.** This deploys the app exactly as it is today — no
 authentication, reachable by anyone who has the URL — with a self-signed HTTPS certificate
