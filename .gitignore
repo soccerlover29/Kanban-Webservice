@@ -1,6 +1,7 @@
 # env
 .env
 .start.sh.chosen-ports
+certs/
 
 # backend
 __pycache__/

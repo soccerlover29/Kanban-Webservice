@@ -31,3 +31,19 @@ MYSQL_PASSWORD=$(random_secret)
 EOF
 
 echo "Wrote .env with freshly generated secrets."
+
+# Self-signed cert with SITE_ADDRESS baked in as a Subject Alternative Name.
+# Given directly to Caddy as a static file (see Caddyfile) rather than relying
+# on Caddy's SNI-based automatic HTTPS, which doesn't work for a bare IP —
+# most TLS clients don't send SNI when connecting to an IP literal.
+mkdir -p certs
+if [[ "$SITE_ADDRESS" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  SAN="IP:${SITE_ADDRESS}"
+else
+  SAN="DNS:${SITE_ADDRESS}"
+fi
+openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
+  -keyout certs/key.pem -out certs/cert.pem \
+  -subj "/CN=${SITE_ADDRESS}" -addext "subjectAltName=${SAN}"
+
+echo "Wrote a self-signed certificate for ${SITE_ADDRESS} to certs/."
